@@ -1,91 +1,95 @@
-# AGENTS.md
+# AGENTS.md — Nova Vestes³
 
-> MODELO — arquivo de exemplo para um projeto NOVO. Substitua tudo entre `[colchetes]`
-> pelos dados reais do projeto (pastas, refs de banco, contadores). Mantenha as regras:
-> são a alma do documento. Nada de dado de outro projeto pode sobrar aqui.
+> Memória operacional do projeto. Atualizado em 2026-11-28. Toda decisão relevante de ambiente, fluxo ou convenção entra aqui no mesmo commit da mudança.
+> Regras gerais de trabalho do Joaquim: `I:\treinamentos\joaquim\guia-ia-joaquim.md` (seções 1, 3, 4 e 9 valem para este projeto).
 
-## Custom Instructions: ADHD-Friendly Output
+## Formato de resposta (TDAH)
 
-O desenvolvedor lendo isso tem TDAH. Formate TODAS as respostas para que um cérebro com TDAH possa agir imediatamente.
+1. Primeira linha = próxima ação: comando, caminho ou trecho de código. Sem preâmbulo.
+2. Listas numeradas curtas, máximo 5 itens por lista.
+3. Estimativas em minutos, exemplo: `(2 min)`.
+4. Estado visível em cada resposta: `**Estado:** X/Y concluídos.`
+5. Um comando por vez. Espere o resultado antes do próximo passo.
 
-**Regras Absolutas:**
-1. **Comece com a próxima ação:** A primeira linha DEVE ser um comando, caminho ou snippet de código. Zero preâmbulos.
-2. **Numere tarefas com múltiplas etapas:** Use listas numeradas curtas. Um passo = uma ação isolada. Máximo de 5 itens por lista.
-3. **Seja Direto:** Sem frases de cordialidade. Remova fechamentos vazios.
-4. **Estimativas Exatas:** Dê estimativas de tempo específicas (minutos).
-5. **Estado Visível:** Reafirme o progresso e externalize o estado a cada interação.
+## Ambientes — produção vs staging
 
-## Ambientes — dev/staging vs produção
-
-| Ambiente | Pasta local | Branch git | Banco/Backend | Deploy |
+| Ambiente | Pasta local | Branch git | Supabase (project ref) | Deploy |
 |---|---|---|---|---|
-| Produção | `[pasta-produção]` | `main` | `[provedor]` `[ref-banco-produção]` | `[vercel|outro]` — dispara em push/merge em `main` |
-| Staging/dev | `[pasta-staging]` | `staging` (ou qualquer branch != `main`) | `[provedor]` `[ref-banco-staging]` | Preview — dispara em push de branch != `main` |
+| Produção | `I:\projetos\novasvestes_3\produção` (vazia, sem worktree) | `main` | `npkqkaojbzsotpjvdwcd` | Vercel (não configurado ainda) — dispara em merge em `main` |
+| Staging | `I:\projetos\novasvestes_3\staging` (worktree da branch `staging`, app Next.js criado) | `staging` | `msxbtsrvidumqsvknkbm` | Preview Vercel — dispara em push de branch != `main` (não configurado ainda) |
 
-Repositório único: `[url-do-repo]`
+Repositório git local: `I:\projetos\novasvestes_3` (branch `main`, 2 commits).
+Remote `origin`: `https://github.com/novasvestes/novasvestes.git` (repo do cliente, criado vazio, público — ver pendência 6).
+Remote `padroes`: `https://github.com/connection-cyber-so/novasvestes-padroes.git` (biblioteca de padrões, só referência).
 
-Migrations aplicadas via `[helper da query API]`: `[comando exato]`.
-Antes de criar a próxima migration, **conferir a numeração real** em `[pasta]/migrations/`.
+**Decisão de worktree (2026-11-28):** `staging\` é `git worktree` da branch `staging`, criada a partir de `main`. `produção\` não recebe worktree: a raiz já está em `main`, e o deploy de produção sai do `main` pela Vercel. A pasta `produção\` fica vazia. A pasta `staging\` está no `.gitignore` da raiz.
 
-## Fluxo obrigatório para qualquer mudança de código ou de banco
 
-1. Trabalhar sempre na pasta de staging/dev, nunca editar direto na pasta de produção.
-2. Validar local primeiro (`npm run type-check` → `npm run lint` → `npm run build` → `npm run e2e`).
-3. Commit + push na branch `staging`, nunca direto em `main`.
-4. Mudança em migrations — aplicar/testar primeiro no banco de staging, e **sempre aplicar em produção (preflight → migration → pgTAP) ANTES do merge** que deploya. [Pegadinha do helper: anote aqui o que quebra na sua máquina — ex.: precisa do pwsh 7, não do PowerShell 5.1.]
-5. Só depois de validado, fazer merge em `main` — esse é o único gatilho que deve tocar produção de verdade.
+### Regras de ambiente
 
-Push ao GitHub: `[como o gh está logado / conta / device flow; expira como?]`.
+1. Trabalhar só na pasta de staging. Nunca editar `produção\` diretamente.
+2. Toda instrução de SQL diz o ambiente por extenso. Antes de rodar, conferir o nome do projeto no topo do Supabase. Se aparecer PRODUCTION quando era staging, parar.
+3. Produção só recebe mudança depois de validada em staging e com "pode" explícito do Joaquim para aquela ação.
+4. Merge em `main` é o único gatilho de deploy de produção.
 
-Essa regra vale para qualquer IA ou pessoa trabalhando neste projeto a partir desta data, mesmo sem ser lembrada a cada tarefa.
+## Fluxo obrigatório para qualquer mudança de código ou banco
 
-Merge é local, sem PR no GitHub: com CI verde, `git fetch` → `git merge origin/staging` na pasta de produção → `git push origin main` (deploy dispara).
+1. Confirmar a pasta de trabalho (staging) antes de escrever qualquer arquivo.
+2. Validar local: `npm run type-check` → `npm run lint` → `npm run build` (com o dev server parado).
+3. Commit + push na branch `staging`. Nunca commit direto em `main`.
+4. Migration: aplicar e testar em staging primeiro. Só depois, o mesmo SQL vai para produção, com backup antes.
+5. Merge em `main` só depois de CI verde.
 
-## Regras permanentes de sessão (auto-aplicáveis)
+## Regras permanentes de sessão
 
-Valem para qualquer sessão/IA, mesmo sem ser lembradas na conversa:
-
-1. **Validação antes de qualquer commit** — toda alteração é feita e validada na pasta de staging: `type-check` → `lint` → `build`, com o dev server **parado** antes do build.
-2. **Migrations — conferir a numeração na pasta antes de criar** — listar a pasta e usar o próximo número disponível; nunca confiar em memória de sessão anterior. A migration nasce e é testada no staging; o mesmo SQL vai para produção só depois de validada.
-3. **Este arquivo faz parte da entrega** — toda decisão/padrão novo relevante (regra de ambiente, fluxo, arquitetura, convenção) entra neste AGENTS.md **no mesmo commit** da mudança de código.
-4. **Documentação viva** — decisões relevantes ficam em arquivos `.md` na pasta de documentação (`[pasta-documentacao]`: `parecer-acesso-enterprise.md`, `roadmap-enterprise.md`, PRD por módulo e `auditoria-cisa-AAAA-MM-DD.html`); comentário datado no código só em pontos não-óbvios.
-5. **CI obrigatória** — todo push roda a workflow (lint → type-check → build). CI vermelha = não fazer merge. Watch com `gh run watch <id> --exit-status` (workdir dentro do repo).
-
-## Testes
-
-1. **pgTAP** por migration: `[pasta]/tests/NNNN_test.sql` (+ `preflight/` e `rollback/`). Gate = `falhas = 0`.
-2. **E2E Playwright** (`[navegador]`, lendo `.env.local`): `npm run e2e` roda `[lista das suítes]` — **[N] suítes; última execução [AAAA-MM-DD]: [N] checks, [N] PASS · 0 falhas**. [Pegadinhas de leitura das suítes: anote aqui o que não imprime o TOTAL / o que precisa de servidor na 3000.] Cadeia para no primeiro FAIL — suítes avulsas para validar em partes. Servidor local: build parado na 3000 → `npm run start` → suíte → matar porta 3000. Base de helpers: `[suíte mais copiada]`.
-3. Smokes de produção (só leitura): `[local dos prod-smoke-*.cjs]`.
-
-## `[Domínio 1 — ex.: Cadastros]` ([AAAA-MM-DD])
-
-> Padrão de seção por domínio: número do item, o que foi decidido/executado, as
-> pegadinhas (o que quebra se não souber) e as pendências. Uma seção por entrega.
-
-1. **Decisão/entrega** — o que existe hoje, onde está (`arquivo:linha`), por que daquela forma.
-2. **Pegadinha** — o truque não-óbvio (ex.: constraint antiga precisa ser dropada antes do update; tipo serial vs uuid).
-3. **Teste** — pgTAP `[N]/[N]` + E2E `[suíte.cjs]` `[N]/[N]`.
-4. **Pendências** — o que ficou aberto e de quem é a ação (cliente/contador/credencial).
-
-## `[Domínio 2 — ex.: Fiscal]` ([AAAA-MM-DD])
-
-1. _(mesmo padrão)_
-
-## `[Domínio N]`
-
-_(uma seção por domínio real do projeto — crie conforme as entregas acontecem)_
+1. **Validação antes de commit:** type-check → lint → build, na pasta de staging.
+2. **Migrations — numeração:** listar a pasta de migrations antes de criar. Usar o próximo número livre. Não confiar em memória de sessão anterior.
+3. **Este arquivo faz parte da entrega:** decisão nova de ambiente, fluxo ou convenção entra aqui no mesmo commit.
+4. **Documentação viva:** decisões ficam em `documentacao/` (`parecer-tecnico-novasvestes.md` na raiz do projeto, mais os modelos copiados de `_fonte/_modelos/` quando forem usados). Comentário datado no código só em ponto não óbvio.
+5. **Segredos fora do repo:** nenhuma chave, senha ou connection string em arquivo versionado, comando ou mensagem. Chaves ficam em `.env.local` (ignorado pelo git).
+6. **Scripts PowerShell:** só ASCII em `.ps1`, `.bat`, `.cmd`. Ao gravar arquivo que outra ferramenta lê (TS, JSON, YAML), usar `Set-Content -Encoding utf8` ou `Out-File -Encoding utf8`. Nunca `>` sozinho (grava UTF-16).
+7. **Ambiente de comandos (Windows, PowerShell 5.1):** primeira linha do bloco é `Set-Location` com caminho absoluto. Sem `&&`, sem `export`, sem `ls`/`cat` em bloco de PowerShell.
+8. **Ação destrutiva** (push, merge, deploy, SQL em produção, `git reset --hard`, `Remove-Item`): uma linha explicando o efeito e pedindo "pode".
 
 ## Regras de modelagem de dados (adotadas desde a 1ª migration)
 
-Aplicadas desde a primeira migration, para permitir evolução sem dano estrutural:
+1. Todo ID é UUID v4 (`gen_random_uuid()`). Nunca serial.
+2. Toda tabela de negócio tem `tenant_id uuid not null`, mesmo com uma loja só.
+3. RLS ligado em toda tabela nova. Deny-all por padrão, policy explícita por necessidade.
+4. Dado consultável não vai em coluna JSON. Vira tabela com índice.
+5. Tamanho e cor: tipo enumerado ou ordenação numérica explícita. Nunca texto livre (ver pegadinha 1 abaixo).
 
-1. Todo ID é UUID v4 (`gen_random_uuid()`) — nunca serial/auto-incremento.
-2. Toda tabela de negócio carrega `tenant_id uuid not null` — nunca assume loja única no schema (mesmo com 1 tenant hoje).
-3. RLS ligado em **toda** tabela nova; deny-all por padrão, policy explícita por necessidade.
-4. Nada de coluna JSON para dado consultável — vira tabela com índice.
+## Pegadinhas conhecidas (do parecer técnico)
 
----
+1. **Tamanho/cor como varchar:** `order by size` ordena `10, 12, 14, 38, 40, 42` errado. Usar enum no banco desde a migration 001 ou `CAST` na consulta.
+2. **Moderação de depoimentos:** tabela com `status` (`pending`, `approved`, `rejected`) e RLS restrito ao papel `master`. Sem isso, nada vai ao ar.
+3. **Estoque físico + online:** começar com ajuste manual pelo admin. Automatizar (fila, Docker) só depois. Reserva de 15 min no carrinho é decisão pendente do cliente.
 
-**Contadores vivos** (atualizar a cada entrega): migrations `[N]` (`0001→[NNNN]`) ·
-tabelas `[N]` (`[N]` com RLS) · suítes pgTAP `[N]` · E2E `[N]` suítes / `[N]` checks ·
-rotas no build `[N]`.
+## Testes
+
+Estado atual (2026-11-28): app Next.js 16 criado em `staging\` (TypeScript, Tailwind, ESLint, App Router), ainda **não commitado**. Validado: `npm run type-check` ok, `npm run lint` ok, `npm run build` ok (rotas `/` e `/_not-found`). Nenhuma suíte pgTAP ou E2E ainda.
+
+1. Scripts: `type-check` (roda `next typegen` e depois `tsc --noEmit`), `lint`, `build`.
+2. pgTAP por migration: `supabase/tests/NNNN_test.sql`. Gate: `falhas = 0`.
+3. E2E Playwright: `npm run e2e`. Criar quando a primeira tela de negócio existir.
+4. Regra: nunca declarar "passou" sem a saída real do comando.
+5. Dev server parado antes do `npm run build`.
+
+## Pendências de decisão (quem resolve)
+
+| # | Pendência | Quem decide |
+|---|---|---|
+| 1 | Remote oficial | **Resolvido 2026-11-28:** `origin` = `novasvestes/novasvestes` |
+| 2 | Estratégia de branches das pastas | **Resolvido 2026-11-28:** `staging\` = worktree; `produção\` sem worktree |
+| 3 | Escopo do MVP (Fase 1 do parecer) | Cliente |
+| 4 | Domínio `novasvestes3.com.br` ou `.com` | Cliente |
+| 5 | Rotação das chaves publicáveis que aparecem no parecer (ver nota abaixo) | Joaquim |
+| 6 | Repo `novasvestes/novasvestes` está **público**. Decidir se vira privado antes do primeiro push | Joaquim |
+| 7 | Commit do app e dos docs ainda não feito (branch `staging` e `main`) | Joaquim |
+
+Nota de segurança: `parecer-tecnico-novasvestes.md` contém as chaves publicáveis dos dois projetos Supabase. Chave publicável é pública por desenho, mas o guia pede que chaves não fiquem em arquivo versionado. Decidir se o parecer sai do repo ou se as chaves são trocadas.
+
+## Contadores vivos
+
+Migrations: 0 · Tabelas com RLS: 0 · Suítes pgTAP: 0 · Suítes E2E: 0 · Rotas no build: 2 (`/`, `/_not-found`).
+Atualizar quando houver código.
