@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoria CISA — [PROJETO] — [AAAA-MM-DD]</title>
+<!--
+  MODELO de auditoria CISA (relatório vivo). Como usar no projeto novo:
+  1. Renomeie para auditoria-cisa-AAAA-MM-DD.html (data real da execução).
+  2. Preencha os chips (KPIs) SÓ com números executados: build, suíte E2E,
+     pgTAP, migrations, tabelas/RLS (count no banco), vereditos.
+  3. MODULOS = um objeto por módulo avaliado: v = veredito, vc = 'ok'|'par'|'bad'.
+  4. Toda afirmação de "funciona" traz fonte (arquivo:linha ou "check executado");
+     toda afirmação de "não existe" vem de busca negativa. Nada de estimativa.
+  5. A cada nova entrega: clone este arquivo com a data nova, atualize contadores,
+     adicione o módulo/entrega e RISQUE as pendências resolvidas com <s> + RESOLVIDA em data.
+-->
+<style>
+:root{
+  --bg:#0b0f17; --panel:#121826; --panel2:#171f31; --line:#243049;
+  --txt:#e6ecf7; --mut:#93a1bd; --ok:#25c26e; --warn:#f0b429; --bad:#ef4d5a;
+  --acc:#6c8cff; --acc2:#19c3d1;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--acc)}
+h1,h2,h3,h4{line-height:1.25;margin:0 0 .5em}
+h2{font-size:26px;letter-spacing:-.02em}
+h3{font-size:18px;margin-top:1.6em}
+h4{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin-top:1.6em}
+p{margin:.5em 0}
+code,kbd{background:#0a0e16;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:12.5px/1.5 Consolas,monospace;color:#bcd0ff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+/* ---------- topo ---------- */
+header.top{background:linear-gradient(135deg,#101728,#0b0f17 60%);border-bottom:1px solid var(--line);padding:26px 0 20px}
+.brand{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.brand h1{font-size:30px;margin:0;letter-spacing:-.03em}
+.brand .sub{color:var(--mut);font-size:14px;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--mut)}
+.chip b{color:var(--txt);font-weight:600}
+.chip.ok{border-color:#1d5c3e;color:#8ff0be}
+.chip.bad{border-color:#5c2229;color:#ffb3b9}
+
+/* ---------- nav ---------- */
+nav.mods{position:sticky;top:0;z-index:40;background:rgba(11,15,23,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.navscroll{display:flex;gap:8px;overflow-x:auto;padding:11px 20px;max-width:1240px;margin:0 auto;scrollbar-width:thin}
+button.mod{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--mut);
+  padding:8px 13px;border-radius:9px;font:600 12.5px/1 "Segoe UI",sans-serif;cursor:pointer;transition:.15s;white-space:nowrap}
+button.mod:hover{border-color:var(--acc);color:var(--txt)}
+button.mod.on{background:var(--acc);border-color:var(--acc);color:#07101f}
+button.mod .n{opacity:.6;font-weight:500}
+
+/* ---------- seções ---------- */
+section{display:none;padding:34px 0 46px;animation:fade .25s ease}
+section.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.verdict{display:inline-flex;align-items:center;gap:9px;border-radius:999px;padding:7px 16px;font-weight:700;font-size:13.5px;letter-spacing:.02em}
+.v-ok{background:rgba(37,194,110,.14);border:1px solid #1d5c3e;color:#79e9ae}
+.v-par{background:rgba(240,180,41,.13);border:1px solid #6b5316;color:#ffd577}
+.v-bad{background:rgba(239,77,90,.14);border:1px solid #66222a;color:#ff9ba4}
+.lead{font-size:16.5px;color:#cfd9ec;border-left:3px solid var(--acc);padding-left:14px;margin:16px 0 4px}
+
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(255px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px 20px}
+.card h4{margin-top:0}
+.kpi{font-size:32px;font-weight:800;letter-spacing:-.03em}
+.kpi small{font-size:14px;font-weight:600;color:var(--mut)}
+.lbl{font-size:12.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em}
+
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:14px 0}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 44px;border-left:2px solid var(--line);margin-left:14px}
+ol.steps li:last-child{border-left-color:transparent;padding-bottom:0}
+ol.steps li::before{content:counter(s);position:absolute;left:-15px;top:-2px;width:28px;height:28px;border-radius:50%;
+  background:var(--panel2);border:2px solid var(--acc);color:#cfe0ff;font:700 13px/24px "Segoe UI";text-align:center}
+ol.steps li b{display:block;color:#fff;font-size:15px}
+ol.steps li span.d{color:var(--mut);font-size:13.5px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.6px;margin-top:10px}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+.tbl th{background:var(--panel2);color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;position:sticky;top:52px}
+.tbl tr:hover td{background:rgba(108,140,255,.05)}
+.yes{color:var(--ok);font-weight:700}
+.no{color:var(--bad);font-weight:700}
+.pt{color:var(--warn);font-weight:700}
+.ev{font:12px/1.5 Consolas,monospace;color:#7f93bb}
+ul.tight{margin:.5em 0;padding-left:20px}
+ul.tight li{margin:.3em 0}
+.gap{border-left:3px solid var(--bad);background:rgba(239,77,90,.06);padding:10px 14px;border-radius:0 9px 9px 0;margin:12px 0;font-size:14px}
+.gap b{color:#ff9ba4}
+.okbox{border-left:3px solid var(--ok);background:rgba(37,194,110,.06);padding:10px 14px;border-radius:0 9px 9px 0;margin:12px 0;font-size:14px}
+.okbox b{color:#79e9ae}
+
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+
+/* fluxo */
+.flow{display:flex;flex-wrap:wrap;gap:9px;align-items:stretch;margin-top:14px}
+.fstep{flex:1 1 165px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px 13px;position:relative}
+.fstep b{display:block;font-size:13.6px;color:#fff}
+.fstep span{font-size:11.6px;color:var(--mut);display:block;margin-top:5px}
+.fstep .tag{font:700 10px/1 Consolas,monospace;color:var(--acc2);letter-spacing:.06em}
+
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:26px 0 46px}
+.banner{background:linear-gradient(90deg,rgba(239,77,90,.14),transparent);border:1px solid #66222a;border-radius:13px;padding:16px 20px;margin:16px 0}
+.banner b{color:#ff9ba4}
+@media(max-width:640px){.brand h1{font-size:23px}h2{font-size:21px}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div>
+        <div class="lbl">Chief Integrated Systems Architect · Auditoria ponta a ponta</div>
+        <h1>[PROJETO] — Checklist de liberação para o cliente</h1>
+        <div class="sub">Módulo por módulo · `[lista das áreas auditadas]` · evidência de código + suíte automatizada executada</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip">Data <b>[AAAA-MM-DD]</b></span>
+      <span class="chip">Commit <b>[hash]</b></span>
+      <span class="chip">Ambiente <b>[staging → produção]</b></span>
+      <span class="chip">Build <b>[N] rotas · OK</b></span>
+      <span class="chip">Suíte E2E <b>[N] / [N] · [N] suítes · 0 falha</b></span>
+      <span class="chip ok">pgTAP <b>[N] suítes · 0 falhas</b></span>
+      <span class="chip">Migrations <b>[N] · 0001→[NNNN]</b></span>
+      <span class="chip ok">Módulos aprovados <b>[N]</b></span>
+      <span class="chip">Parciais <b>[N]</b></span>
+      <span class="chip bad">Reprovados <b>[N]</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="mods">
+  <div class="navscroll" id="nav"></div>
+</nav>
+
+<main class="wrap" id="main"></main>
+
+<footer>
+  <div class="wrap">
+    <b>Auditoria CISA — [PROJETO].</b> Gerada em [AAAA-MM-DD]<br>
+    Evidências: [N] arquivos de teste E2E (`[pasta]\e2e\*.cjs`), [N] migrations
+    (`[pasta]/migrations`), [N] suítes pgTAP (`[pasta]/tests`), contagem de tabelas/RLS
+    no catálogo do banco ([data]) e leitura de código fonte com referência arquivo:linha.
+    Nada neste documento é estimativa: cada afirmação traz a fonte.
+  </div>
+</footer>
+
+<script>
+/* ============ DADOS ============ */
+const MODULOS = [
+{
+ id:"resumo", n:"00", t:"Visão geral", v:"APROVADO COM RESSALVAS", vc:"ok",
+ html:`
+<p class="lead">Resumo executivo: o estado real do produto na data da auditoria, com os
+números que o sustentam. Escreva como se o cliente fosse ler — sem jargão escondido.</p>
+
+<div class="grid g4">
+  <div class="card"><div class="lbl">Checks executados</div><div class="kpi">[N]<small> / [N]</small></div><div style="color:var(--mut);font-size:13px">[N] suítes · 0 falha · última execução [data]</div></div>
+  <div class="card"><div class="lbl">Suítes pgTAP</div><div class="kpi">[N]<small> / [N]</small></div><div style="color:var(--mut);font-size:13px">0 falhas · [N] migrations</div></div>
+  <div class="card"><div class="lbl">Migrations</div><div class="kpi">[N]<small> · 0001→[NNNN]</small></div><div style="color:var(--mut);font-size:13px">preflight → migration → pgTAP nas 2 bases</div></div>
+  <div class="card"><div class="lbl">Tabelas no schema</div><div class="kpi">[N]</div><div style="color:var(--mut);font-size:13px">[N] com RLS · 0 sem · contagem [data]</div></div>
+  <div class="card"><div class="lbl">Módulos avaliados</div><div class="kpi">[N]</div><div style="color:var(--mut);font-size:13px">[N] aprovados · [N] parciais · [N] reprovados</div></div>
+</div>
+
+<h4>Cobertura por suíte de teste (prova executada)</h4>
+<svg viewBox="0 0 640 610" width="100%" height="610" role="img" aria-label="Barras horizontais com o número de checks por suíte">
+${barraSuítes()}
+</svg>
+<div class="legend">Escala: [N] px por teste. Soma [N] checks · [N] suítes · [N] PASS · 0 falhas (última execução [data]).</div>
+
+<div class="okbox"><b>Padrão de ouro desta auditoria:</b> toda afirmação de "funciona" aqui veio de um check
+executado ([N] PASS de [N]) ou de um <code>arquivo:linha</code>. Toda afirmação de "não existe" veio de
+busca negativa no código — não de suposição.</div>
+`
+},
+{
+ id:"fluxo", n:"01", t:"Fluxo ponta a ponta", v:"APROVADO", vc:"ok",
+ html:`
+<p class="lead">[O caminho crítico do negócio: do pedido de compra ao caixa, por exemplo.
+Descreva a sequência real de etapas.]</p>
+
+<div class="flow">
+  <div class="fstep"><span class="tag">ETAPA 1</span><b>[Nome]</b><span><code>[tabela/tela]</code><br>[detalhe]</span></div>
+  <div class="fstep"><span class="tag">ETAPA 2</span><b>[Nome]</b><span>[detalhe]</span></div>
+  <div class="fstep"><span class="tag">ETAPA 3</span><b>[Nome]</b><span>[detalhe]</span></div>
+</div>
+
+<ol class="steps">
+  <li><b>[Passo validado]</b><span class="d">[o que o teste provou] — <span class="ev">[suíte X1–X9]</span></span></li>
+  <li><b>[Passo validado]</b><span class="d">[…] — <span class="ev">[suíte Y1–Y4]</span></span></li>
+</ol>
+
+<div class="gap"><b>Reservas:</b> (1) [o que existe como risco/restrição — com fonte];
+(2) [segunda reserva].</div>
+`
+},
+{
+ id:"modulos", n:"02", t:"Módulo [X]", v:"PARCIAL — [motivo curto]", vc:"par",
+ html:`
+<p class="lead">[Avaliação de um módulo específico: o que existe, o que falta, com
+evidência de arquivo:linha ou de check.]</p>
+
+<table class="tbl">
+<tr><th>#</th><th>Item</th><th>Resultado</th></tr>
+<tr><td class="yes">✓ [X.1]</td><td class="yes">[o que passou]</td><td>[evidência: arquivo:linha · N checks]</td></tr>
+<tr><td class="yes">✓ [X.2]</td><td class="yes">[o que passou]</td><td>[evidência]</td></tr>
+<tr><td class="pt">○ [X.3]</td><td class="pt">[o que falta]</td><td><b>decisão/ação de [quem]</b>: [o que destrava]</td></tr>
+<tr><td class="no">✗ [X.4]</td><td class="no">[o que falhou]</td><td>[evidência da falha]</td></tr>
+</table>
+
+<h3>Pendências <span style="font-size:13px;color:var(--mut)">· [status do bloco]</span></h3>
+<ul class="tight">
+<li><s>[pendência antiga]</s> — <b>RESOLVIDA em [data]</b>: [como foi resolvida — evidência]</li>
+<li>[pendência aberta] — [quem destrava e o que falta]</li>
+<li>Migration <code>[NNNN]</code> do módulo <code>[Y]</code> — [status]</li>
+</ul>
+
+<div class="banner">
+<b>Estado do protocolo — [AAAA-MM-DD]:</b> [blocos em produção] + [última entrega] (commits <code>[hash]</code>).
+<b>Próximo passo:</b> [módulo seguinte]. Pendências de decisão/ação: [lista curta com quem é a ação].
+</div>
+`
+}
+];
+
+/* ============ GRÁFICOS ============ */
+function barraSuítes(){
+  // d = [nome da suíte, nº de checks] — ordene decrescente; recalcule max/esc se os números mudarem
+  const d=[["suíte-exemplo-a",34],["suíte-exemplo-b",21],["suíte-exemplo-c",13]];
+  const x0=140,max=520,alts=24,maior=Math.max(...d.map(r=>r[1])),esc=max/maior;let s="";
+  s+=`<line x1="${x0}" y1="18" x2="${x0}" y2="${d.length*alts+22}" stroke="#243049"/>`;
+  d.forEach((r,i)=>{
+    const y=26+i*alts,w=r[1]*esc;
+    const c=r[1]>=35?"#25c26e":r[1]>=20?"#6c8cff":"#19c3d1";
+    s+=`<text x="${x0-9}" y="${y+4}" text-anchor="end" fill="#93a1bd" font-size="11.5" font-family="Consolas,monospace">${r[0]}</text>`;
+    s+=`<rect x="${x0+1}" y="${y-8}" width="${w}" height="14" rx="3" fill="${c}" opacity=".85"/>`;
+    s+=`<text x="${x0+w+8}" y="${y+4}" fill="#e6ecf7" font-size="11.5" font-weight="700">${r[1]}</text>`;
+  });
+  const total=d.reduce((a,r)=>a+r[1],0);
+  const ty=d.length*alts+42;
+  s+=`<text x="${x0}" y="${ty}" fill="#93a1bd" font-size="12">0</text>`;
+  s+=`<text x="${x0+505}" y="${ty}" fill="#93a1bd" font-size="12">${maior}</text>`;
+  s+=`<text x="${x0}" y="${ty+20}" fill="#e6ecf7" font-size="13" font-weight="700">TOTAL: ${total} checks · ${d.length} suítes · 0 falhas</text>`;
+  return s;
+}
+
+/* ============ RENDER ============ */
+const nav=document.getElementById('nav'), main=document.getElementById('main');
+MODULOS.forEach((m,i)=>{
+  const b=document.createElement('button');
+  b.className='mod'+(i===0?' on':''); b.dataset.id=m.id;
+  b.innerHTML=`<span class="n">${m.n}</span> ${m.t}`;
+  b.onclick=()=>abrir(m.id);
+  nav.appendChild(b);
+
+  const sec=document.createElement('section');
+  sec.id=m.id;
+  if(i===0) sec.classList.add('on');
+  const chip = m.vc==='ok'?'v-ok':m.vc==='bad'?'v-bad':'v-par';
+  sec.innerHTML=`<div class="lbl">Módulo ${m.n}</div><h2>${m.t}</h2>
+    <p style="margin:4px 0 6px"><span class="verdict ${chip}">${m.v}</span></p>
+    <div class="modsbar" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px"></div>
+    ${m.html}`;
+  main.appendChild(sec);
+});
+
+function setas(id){
+  const idx=MODULOS.findIndex(m=>m.id===id);
+  document.querySelectorAll('section').forEach((sec,i)=>{
+    const cont=sec.querySelector('.modsbar'); if(!cont) return;
+    cont.innerHTML='';
+    if(i>0){cont.appendChild(bt(' '+MODULOS[i-1].t,MODULOS[i-1].id));}
+    if(i<MODULOS.length-1){cont.appendChild(bt(MODULOS[i+1].t+' ',MODULOS[i+1].id));}
+  });
+}
+function bt(label,id){
+  const b=document.createElement('button'); b.className='mod'; b.textContent=label;
+  b.onclick=()=>abrir(id); return b;
+}
+function abrir(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
+  document.querySelectorAll('button.mod').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+  const btn=document.querySelector(`button.mod[data-id="${id}"]`);
+  if(btn) btn.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});
+  window.scrollTo({top:0,behavior:'smooth'});
+  history.replaceState(null,'','#'+id);
+}
+setas();
+const hash=location.hash.replace('#','');
+if(hash && MODULOS.some(m=>m.id===hash)) abrir(hash);
+</script>
+</body>
+</html>
