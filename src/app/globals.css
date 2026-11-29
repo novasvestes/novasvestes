@@ -24,3 +24,72 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Motion (base: emilkowalski/skills, skill emil-design-eng).
+   Curva ease-out forte: as nativas do CSS sao fracas demais para UI. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Botao/link pressionavel: resposta imediata ao toque. Nunca "transition: all". */
+.press {
+  transition: transform 160ms var(--ease-out);
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Entrada escalonada dos cards: so transform e opacity, 40ms entre itens. */
+.reveal {
+  opacity: 0;
+  animation: reveal 300ms var(--ease-out) forwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Card: sombra semitransparente (nao borda solida) e zoom na foto so com ponteiro fino. */
+.card {
+  transition: box-shadow 250ms var(--ease-out);
+}
+.card-img {
+  transition: transform 300ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+  }
+  .card:hover .card-img {
+    transform: scale(1.03);
+  }
+}
+
+/* Reduced motion: sem movimento, so fade. Opacidade e cor continuam. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation-name: fade-in;
+    transform: none;
+  }
+  .press:active {
+    transform: none;
+  }
+  .card-img {
+    transition: none;
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
