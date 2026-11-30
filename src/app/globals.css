@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
 
 :root {
   --background: #ffffff;
@@ -25,8 +26,8 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Motion (base: emilkowalski/skills, skill emil-design-eng).
-   Curva ease-out forte: as nativas do CSS sao fracas demais para UI. */
+/* Motion. Entradas e revelacoes: GSAP (components/hero-intro.tsx, scroll-reveal.tsx).
+   Loops infinitos e hover: CSS (conteudo predeterminado, roda fora da thread principal). */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -39,57 +40,147 @@ body {
   transform: scale(0.97);
 }
 
-/* Entrada escalonada dos cards: so transform e opacity, 40ms entre itens. */
-.reveal {
-  opacity: 0;
-  animation: reveal 300ms var(--ease-out) forwards;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Card: sombra semitransparente (nao borda solida) e zoom na foto so com ponteiro fino. */
+/* Card: a sombra vive num pseudo-elemento e aparece por opacity (nao anima box-shadow). */
 .card {
-  transition: box-shadow 250ms var(--ease-out);
+  position: relative;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+  opacity: 0;
+  transition: opacity 250ms var(--ease-out);
 }
 .card-img {
   transition: transform 300ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover {
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+  .card:hover::after {
+    opacity: 1;
   }
   .card:hover .card-img {
     transform: scale(1.03);
   }
 }
 
+/* Cena do hero: loops em CSS, so transform e opacity. */
+.scene-float {
+  animation: scene-bob 6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+@keyframes scene-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.scene-swing {
+  transform-origin: 50% 0;
+  animation: scene-swing 4s ease-in-out infinite alternate;
+}
+@keyframes scene-swing {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+/* Peca cai na sacola: entra por cima, para dentro dela, some e recomeca. */
+.scene-drop {
+  animation: scene-drop 4.5s ease-in-out infinite;
+}
+@keyframes scene-drop {
+  0% {
+    transform: translateY(-160%) rotate(-6deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  55%,
+  85% {
+    transform: translateY(0) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) rotate(0);
+    opacity: 0;
+  }
+}
+
+/* Card com inclinacao e reflexo (components/tilt-card.tsx). A inclinacao vem do GSAP;
+   aqui so o reflexo de luz, que segue --gx/--gy. */
+.tilt {
+  position: relative;
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.35), transparent 60%);
+  transition: opacity 300ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tilt:hover::after {
+    opacity: 1;
+  }
+}
+
 /* Reduced motion: sem movimento, so fade. Opacidade e cor continuam. */
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
-    animation-name: fade-in;
-    transform: none;
-  }
   .press:active {
     transform: none;
   }
   .card-img {
     transition: none;
   }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  .scene-float,
+  .scene-swing,
+  .scene-drop {
+    animation: none;
+  }
+  .tilt::after {
+    transition: none;
+  }
+}
+
+/* Abertura cinematografica (components/cine-scroll.tsx). Momentos: so opacity e transform.
+   O centramento usa a propriedade `translate` (Tailwind 4), entao `transform` fica livre para a entrada. */
+.cine-momento {
+  opacity: 0;
+  transform: translateY(16px);
+  pointer-events: none;
+  transition:
+    opacity 500ms var(--ease-out),
+    transform 500ms var(--ease-out);
+}
+.cine-momento[data-ativo="true"] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.cine-vinheta {
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(242, 235, 221, 0.45) 100%);
+}
+.cine-dica {
+  transition: opacity 400ms var(--ease-out);
+}
+.cine[data-andou="true"] .cine-dica {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-momento {
+    transform: none;
+    transition: opacity 300ms linear;
   }
 }
